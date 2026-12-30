@@ -6,6 +6,7 @@ KEY = os.environ["GEMINI_API_KEY"]
 URL = ("https://generativelanguage.googleapis.com/v1beta/models/"
        f"{MODEL}:generateContent?key={KEY}")
 OUT = pathlib.Path("docs")
+ONLY = {k.strip() for k in os.environ.get("ONLY", "").split(",") if k.strip()}
 
 NAMES = {"overview": "الملخص العام", "structural": "الستركشرال",
          "architectural": "الأركيتكتشرال", "mechanical": "الميكانيكال",
@@ -86,6 +87,8 @@ def main():
     failed = []
     first = True
     for key, vals in data.items():
+        if ONLY and key not in ONLY:
+            continue
         if not first:
             time.sleep(25)
         first = False
@@ -95,5 +98,6 @@ def main():
             failed.append(key)
     if failed:
         print("FAILED: " + ", ".join(failed))
+        raise SystemExit(1)
 
 main()
