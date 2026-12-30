@@ -73,37 +73,44 @@ def month_label(raw):
 
 
 def months_sentence(raw):
-    rows = {}
+    agg = {}
     for chunk in str(raw).split("|"):
         bits = chunk.split("~")
         if len(bits) != 4:
             continue
         spec, month, rem, dl = [b.strip() for b in bits]
-        key = block_of(spec)
-        if not key or key.lower() in ("", "(blank)"):
+        block = block_of(spec)
+        if not block:
             continue
         try:
             rem_v, dl_v = float(rem), float(dl)
         except ValueError:
             continue
+        label = month_label(month)
+        key = (block, label)
+        prev = agg.get(key, (0.0, 0.0))
+        agg[key] = (prev[0] + rem_v, prev[1] + dl_v)
+    if not agg:
+        return ""
+    rows = {}
+    for (block, label), (rem_v, dl_v) in agg.items():
         if rem_v <= 0 and dl_v <= 0:
             continue
-        rows.setdefault(key, []).append((month, rem_v, dl_v))
+        rows.setdefault(block, []).append((label, rem_v, dl_v))
     if not rows:
         return ""
     out = []
-    for key, items in rows.items():
-        items.sort(key=lambda t: MONTH_ORDER.index(month_label(t[0])) if month_label(t[0]) in MONTH_ORDER else 99)
+    for block, items in rows.items():
+        items.sort(key=lambda t: MONTH_ORDER.index(t[0]) if t[0] in MONTH_ORDER else 99)
         bits = []
-        for month, rem_v, dl_v in items:
-            name = month_label(month)
+        for label, rem_v, dl_v in items:
             parts = []
             if rem_v > 0:
                 parts.append(f"{num(rem_v)} فاضل")
             if dl_v > 0:
                 parts.append(f"{num(dl_v)} متأخر")
-            bits.append(f"{name} " + " و".join(parts))
-        out.append(f"{key}: " + "، و".join(bits))
+            bits.append(f"{label} " + " و".join(parts))
+        out.append(f"{block}: " + "، و".join(bits))
     return "والتوزيع على الشهور — " + "؛ و".join(out) + "."
 
 
