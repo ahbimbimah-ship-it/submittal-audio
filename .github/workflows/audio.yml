@@ -28,7 +28,34 @@ jobs:
         if: github.event_name == 'repository_dispatch'
         run: |
           echo '${{ toJson(github.event.client_payload) }}' > /tmp/row.json
-          python -c "import json;r=json.load(open('/tmp/row.json'));d=json.load(open('numbers.json'));d['overview']=r;json.dump(d,open('numbers.json','w'),ensure_ascii=False)"
+          python - <<'PY'
+          import json
+
+          def find(o):
+              if isinstance(o, dict):
+                  if "r" in o and "n" in o:
+                      return o
+                  for v in o.values():
+                      x = find(v)
+                      if x is not None:
+                          return x
+              elif isinstance(o, list):
+                  for v in o:
+                      x = find(v)
+                      if x is not None:
+                          return x
+              return None
+
+          p = json.load(open("/tmp/row.json"))
+          row = find(p)
+          if row:
+              d = json.load(open("numbers.json"))
+              d["overview"] = row
+              json.dump(d, open("numbers.json", "w"), ensure_ascii=False)
+              print("overview updated:", row)
+          else:
+              print("NO ROW FOUND in payload:", str(p)[:300])
+          PY
 
       - name: Generate audio
         env:
