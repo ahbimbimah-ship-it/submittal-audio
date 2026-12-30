@@ -12,39 +12,59 @@ NAMES = {"overview": "الملخص العام", "structural": "الستركشر�
          "architectural": "الأركيتكتشرال", "mechanical": "الميكانيكال",
          "electrical": "الإلكتريكال"}
 
-def sentence(key, v, data):
-    p = []
-    if v.get("t") and v.get("a"):
-        p.append(f"إجمالي البنود {v['t']}، اتسلّم منها {v['a']}، وفاضل {v['t'] - v['a']} بند")
-    elif v.get("r"):
-        p.append(f"فاضل {v['r']} بند")
+def overview_text(v, data):
+    p = ["تقرير حالة الـ Submittals، والأرقام دي محدّثة من الداشبورد."]
+    if v.get("r"):
+        p.append(f"فاضل {v['r']} بند لسه مفتوح ومستني يتقفل.")
     if v.get("n"):
-        p.append(f"في {v['n']} بند لسه من غير Log Status، ودول لازم حالتهم تتثبت الأول")
+        p.append(f"وفي {v['n']} بند كمان من غير Log Status، ودي أخطر خانة في التقرير، "
+                 "لأن البند اللي من غير حالة مفيش طريقة نحسب بيها تأخيره، ولا نعرف هو واقف عند مين.")
     if v.get("po"):
-        p.append(f"و{v['po']} بند مؤجل")
+        p.append(f"وفي {v['po']} بند مؤجل، يعني مستني قرار أو رد من حد تاني، "
+                 "وده اللي بيخلّي الأرقام تفضل مكانها.")
+    if v.get("d"):
+        s = f"متوسط التأخير {v['d']} يوم"
+        if v.get("mx"):
+            s += f"، وأطول تأخير وصل {v['mx']} يوم"
+        p.append(s + "، يعني فيه بنود قاعدة فترة طويلة من غير ما تتحرك خطوة.")
+    if v.get("p"):
+        p.append(f"نسبة الالتزام {v['p']} في المية بس، ومعناها إن اللي بيتسلّم في ميعاده نسبة صغيرة، "
+                 "والباقي كلّه بيعدّي وقته، وده رقم محتاج وقفة.")
+    if v.get("s"):
+        p.append(f"وعشان نقفل الفجوة دي، الإجراء المطلوب {v['s']} جلسات متابعة.")
+    parts = [f"{NAMES[k]} {vv['r']} بند" for k, vv in data.items()
+             if k in NAMES and k != "overview" and vv.get("r")]
+    if parts:
+        p.append("ولو بصينا على الأقسام واحدة واحدة، هتلاقي " + "، و".join(parts) + ".")
+    p.append("والقاعدة اللي ماشيين عليها: البند المتأخر مع 3 بنود أو أكتر لنفس المسؤول، "
+             "جلسة واحدة. والمتأخر بند أو اتنين، تصعيد فردي. "
+             "والبند اللي من غير حالة، نثبت حالته الأول قبل أي حساب.")
+    return " ".join(p)
+
+
+def section_text(key, v):
+    p = [f"قسم {NAMES.get(key, key)}."]
+    if v.get("t") and v.get("a"):
+        p.append(f"إجمالي البنود {v['t']}، اتسلّم منها {v['a']}، وفاضل {v['t'] - v['a']} بند.")
+    elif v.get("r"):
+        p.append(f"فاضل فيه {v['r']} بند لسه مفتوح.")
+    if v.get("n"):
+        p.append(f"وفي {v['n']} بند كمان من غير Log Status، ودول لازم حالتهم تتثبت الأول، "
+                 "لأن من غير الحالة مفيش تأخير يتحسب.")
+    if v.get("po"):
+        p.append(f"وفي {v['po']} بند مؤجل مستني قرار.")
     if v.get("d"):
         s = f"متوسط التأخير {v['d']} يوم"
         if v.get("mx"):
             s += f"، وأطول تأخير {v['mx']} يوم"
-        p.append(s)
+        p.append(s + ".")
     if v.get("p"):
-        p.append(f"نسبة الالتزام {v['p']} في المية، وده رقم محتاج وقفة")
+        p.append(f"نسبة الالتزام {v['p']} في المية.")
     if v.get("s"):
-        p.append(f"الإجراء المطلوب {v['s']} جلسات")
-    if not p:
-        p.append("مفيش أرقام جديدة")
-    if key == "overview":
-        head = "تقرير حالة الـ Submittals. "
-        parts = [f"{NAMES[k]} {vv['r']}" for k, vv in data.items()
-                 if k in NAMES and k != "overview" and vv.get("r")]
-        if parts:
-            p.append("بالقسم: " + "، و".join(parts))
-        tail = (" القاعدة: البند المتأخر مع 3 بنود أو أكتر لنفس المسؤول، جلسة واحدة. "
-                "والمتأخر بند أو اتنين، تصعيد فردي. والبند اللي من غير حالة، نثبت حالته الأول.")
-    else:
-        head = f"قسم {NAMES.get(key, key)}. "
-        tail = ""
-    return head + ". ".join(p) + "." + tail
+        p.append(f"والإجراء المطلوب {v['s']} جلسات.")
+    if len(p) == 1:
+        p.append("مفيش أرقام جديدة في القسم ده.")
+    return " ".join(p)
 
 def tts(text, out_mp3, tries=3):
     body = {
@@ -92,7 +112,7 @@ def main():
         if not first:
             time.sleep(25)
         first = False
-        text = sentence(key, vals, data)
+        text = overview_text(vals, data) if key == "overview" else section_text(key, vals)
         print(f"{key}: {len(text)} chars")
         if not tts(text, OUT / f"{key}.mp3"):
             failed.append(key)
