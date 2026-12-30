@@ -64,6 +64,11 @@ def month_label(raw):
         n = int(m.group(2))
         if 1 <= n <= 12:
             return MONTH_ORDER[n - 1]
+    m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-]\d{4}", t)
+    if m:
+        n = int(m.group(2))
+        if 1 <= n <= 12:
+            return MONTH_ORDER[n - 1]
     return t
 
 
