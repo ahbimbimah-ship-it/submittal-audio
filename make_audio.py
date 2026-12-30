@@ -22,8 +22,62 @@ def num(x):
     return f"{int(f)} ونص"
 
 
+MONTHS_AR = {"january": "يناير", "february": "فبراير", "march": "مارس",
+             "april": "أبريل", "may": "مايو", "june": "يونيو", "july": "يوليو",
+             "august": "أغسطس", "september": "سبتمبر", "october": "أكتوبر",
+             "november": "نوفمبر", "december": "ديسمبر", "(blank)": "من غير شهر"}
+MONTH_ORDER = list(MONTHS_AR.values())
+def block_of(spec):
+    t = spec.strip().lower()
+    if t.startswith("str") or t.startswith("concrete"):
+        return "ستركشرال"
+    if t.startswith("arch") or t.startswith("finish") or t.startswith("masonry"):
+        return "أركيتكتشرال"
+    if t.startswith("mech"):
+        return "ميكانيكال"
+    if t.startswith("elec"):
+        return "إلكتريكال"
+    return t
+
+
+def months_sentence(raw):
+    rows = {}
+    for chunk in str(raw).split("|"):
+        bits = chunk.split("~")
+        if len(bits) != 4:
+            continue
+        spec, month, rem, dl = [b.strip() for b in bits]
+        key = block_of(spec)
+        if not key or key.lower() in ("", "(blank)"):
+            continue
+        try:
+            rem_v, dl_v = float(rem), float(dl)
+        except ValueError:
+            continue
+        if rem_v <= 0 and dl_v <= 0:
+            continue
+        rows.setdefault(key, []).append((month, rem_v, dl_v))
+    if not rows:
+        return ""
+    out = []
+    for key, items in rows.items():
+        items.sort(key=lambda t: MONTH_ORDER.index(MONTHS_AR.get(t[0].lower(), "")) if MONTHS_AR.get(t[0].lower()) in MONTH_ORDER else 99)
+        bits = []
+        for month, rem_v, dl_v in items:
+            name = MONTHS_AR.get(month.lower(), month)
+            parts = []
+            if rem_v > 0:
+                parts.append(f"{num(rem_v)} فاضل")
+            if dl_v > 0:
+                parts.append(f"{num(dl_v)} متأخر")
+            bits.append(f"{name} " + " و".join(parts))
+        out.append(f"{key}: " + "، و".join(bits))
+    return "والتوزيع على الشهور — " + "؛ و".join(out) + "."
+
+
 def overview_text(v, data):
-    p = ["تقرير حالة الـ Submittals، والأرقام دي محدّثة من الداشبورد."]
+    p = ["تقرير حالة الـ Submittals، والأرقام دي محدّثة من الداشبورد.",
+         "الصفحة فيها أربع بلوكات، واحد لكل قسم: ستركشرال وأركيتكتشرال وميكانيكال وإلكتريكال. وكل بلوك فيه تلاتة: بار شهري بيقارن الإجمالي بالمتسلّم، ودونات بنسبة الإنجاز، ولوحة Lookahead Month بتقارن الفاضل بالمتأخر. هبدأ بالأرقام، وبعدها أشرح كل واحد معناه إيه."]
     if v.get("r"):
         p.append(f"فاضل {v['r']} بند لسه مفتوح ومستني يتقفل.")
     if v.get("n"):
@@ -45,6 +99,9 @@ def overview_text(v, data):
              if k in NAMES and k != "overview" and vv.get("r")]
     if parts:
         p.append("ولو بصينا على الأقسام واحدة واحدة، هتلاقي " + "، و".join(parts) + ".")
+    ms = months_sentence(v.get("m", ""))
+    if ms:
+        p.append(ms)
     p.append("والقاعدة اللي ماشيين عليها: البند المتأخر مع 3 بنود أو أكتر لنفس المسؤول، "
              "جلسة واحدة. والمتأخر بند أو اتنين، تصعيد فردي. "
              "والبند اللي من غير حالة، نثبت حالته الأول قبل أي حساب.")
