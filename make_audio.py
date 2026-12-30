@@ -12,6 +12,16 @@ NAMES = {"overview": "الملخص العام", "structural": "الستركشر�
          "architectural": "الأركيتكتشرال", "mechanical": "الميكانيكال",
          "electrical": "الإلكتريكال"}
 
+def num(x):
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return str(x)
+    if f == int(f):
+        return str(int(f))
+    return f"{int(f)} ونص"
+
+
 def overview_text(v, data):
     p = ["تقرير حالة الـ Submittals، والأرقام دي محدّثة من الداشبورد."]
     if v.get("r"):
@@ -23,12 +33,11 @@ def overview_text(v, data):
         p.append(f"وفي {v['po']} بند مؤجل، يعني مستني قرار أو رد من حد تاني، "
                  "وده اللي بيخلّي الأرقام تفضل مكانها.")
     if v.get("d"):
-        s = f"متوسط التأخير {v['d']} يوم"
-        if v.get("mx"):
-            s += f"، وأطول تأخير وصل {v['mx']} يوم"
-        p.append(s + "، يعني فيه بنود قاعدة فترة طويلة من غير ما تتحرك خطوة.")
+        p.append(f"متوسط التأخير {num(v['d'])} يوم، يعني فيه بنود قاعدة فترة طويلة من غير ما تتحرك خطوة.")
+    if v.get("mx"):
+        p.append(f"وأطول تأخير وصل {num(v['mx'])} يوم.")
     if v.get("p"):
-        p.append(f"نسبة الالتزام {v['p']} في المية بس، ومعناها إن اللي بيتسلّم في ميعاده نسبة صغيرة، "
+        p.append(f"نسبة الالتزام {num(v['p'])} في المية بس، ومعناها إن اللي بيتسلّم في ميعاده نسبة صغيرة، "
                  "والباقي كلّه بيعدّي وقته، وده رقم محتاج وقفة.")
     if v.get("s"):
         p.append(f"وعشان نقفل الفجوة دي، الإجراء المطلوب {v['s']} جلسات متابعة.")
@@ -54,12 +63,11 @@ def section_text(key, v):
     if v.get("po"):
         p.append(f"وفي {v['po']} بند مؤجل مستني قرار.")
     if v.get("d"):
-        s = f"متوسط التأخير {v['d']} يوم"
-        if v.get("mx"):
-            s += f"، وأطول تأخير {v['mx']} يوم"
-        p.append(s + ".")
+        p.append(f"متوسط التأخير {num(v['d'])} يوم.")
+    if v.get("mx"):
+        p.append(f"وأطول تأخير {num(v['mx'])} يوم.")
     if v.get("p"):
-        p.append(f"نسبة الالتزام {v['p']} في المية.")
+        p.append(f"نسبة الالتزام {num(v['p'])} في المية.")
     if v.get("s"):
         p.append(f"والإجراء المطلوب {v['s']} جلسات.")
     if len(p) == 1:
