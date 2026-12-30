@@ -1,4 +1,4 @@
-import base64, json, os, pathlib, subprocess, time, urllib.request, wave
+import base64, json, os, pathlib, re, subprocess, time, urllib.request, wave
 
 MODEL = "gemini-2.5-flash-preview-tts"
 VOICE = "Leda"
@@ -25,7 +25,10 @@ def num(x):
 MONTHS_AR = {"january": "يناير", "february": "فبراير", "march": "مارس",
              "april": "أبريل", "may": "مايو", "june": "يونيو", "july": "يوليو",
              "august": "أغسطس", "september": "سبتمبر", "october": "أكتوبر",
-             "november": "نوفمبر", "december": "ديسمبر", "(blank)": "من غير شهر"}
+             "november": "نوفمبر", "december": "ديسمبر", "(blank)": "من غير شهر",
+             "jan": "يناير", "feb": "فبراير", "mar": "مارس", "apr": "أبريل",
+             "jun": "يونيو", "jul": "يوليو", "aug": "أغسطس", "sep": "سبتمبر",
+             "oct": "أكتوبر", "nov": "نوفمبر", "dec": "ديسمبر"}
 MONTH_ORDER = list(MONTHS_AR.values())
 def block_of(spec):
     t = spec.strip().lower()
@@ -37,6 +40,30 @@ def block_of(spec):
         return "ميكانيكال"
     if t.startswith("elec"):
         return "إلكتريكال"
+    return t
+
+
+def month_label(raw):
+    t = str(raw).strip()
+    low = t.lower()
+    if not low or low in ("(blank)", "blank", "null"):
+        return "من غير شهر"
+    if low in MONTHS_AR:
+        return MONTHS_AR[low]
+    for name in MONTH_ORDER:
+        pass
+    for key, ar in MONTHS_AR.items():
+        if len(key) > 3 and key in low:
+            return ar
+    for key in ("jan", "feb", "mar", "apr", "may", "jun",
+                "jul", "aug", "sep", "oct", "nov", "dec"):
+        if re.search(r"\b" + key, low):
+            return MONTHS_AR[key]
+    m = re.search(r"(20\d\d)[-/](\d{1,2})", t)
+    if m:
+        n = int(m.group(2))
+        if 1 <= n <= 12:
+            return MONTH_ORDER[n - 1]
     return t
 
 
@@ -61,10 +88,10 @@ def months_sentence(raw):
         return ""
     out = []
     for key, items in rows.items():
-        items.sort(key=lambda t: MONTH_ORDER.index(MONTHS_AR.get(t[0].lower(), "")) if MONTHS_AR.get(t[0].lower()) in MONTH_ORDER else 99)
+        items.sort(key=lambda t: MONTH_ORDER.index(month_label(t[0])) if month_label(t[0]) in MONTH_ORDER else 99)
         bits = []
         for month, rem_v, dl_v in items:
-            name = MONTHS_AR.get(month.lower(), month)
+            name = month_label(month)
             parts = []
             if rem_v > 0:
                 parts.append(f"{num(rem_v)} فاضل")
