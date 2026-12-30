@@ -28,11 +28,12 @@ jobs:
         if: github.event_name == 'repository_dispatch'
         run: |
           echo '${{ toJson(github.event.client_payload) }}' > /tmp/row.json
-          python -c "import json;r=json.load(open('/tmp/row.json'));json.dump({'overview':r},open('numbers.json','w'),ensure_ascii=False)"
+          python -c "import json;r=json.load(open('/tmp/row.json'));d=json.load(open('numbers.json'));d['overview']=r;json.dump(d,open('numbers.json','w'),ensure_ascii=False)"
 
       - name: Generate audio
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ONLY: overview
         run: python make_audio.py
 
       - name: Commit audio
