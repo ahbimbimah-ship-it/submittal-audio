@@ -24,6 +24,9 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
+      - name: Keep previous numbers
+        run: cp numbers.json prev.json 2>/dev/null || echo "{}" > prev.json
+
       - name: Write numbers from payload
         if: github.event_name == 'repository_dispatch'
         run: |
@@ -31,30 +34,45 @@ jobs:
           python - <<'PY'
           import json
 
-          def find(o):
-              if isinstance(o, dict):
-                  if "r" in o and "n" in o:
-                      return o
-                  for v in o.values():
-                      x = find(v)
-                      if x is not None:
-                          return x
-              elif isinstance(o, list):
-                  for v in o:
-                      x = find(v)
-                      if x is not None:
-                          return x
-              return None
-
           p = json.load(open("/tmp/row.json"))
-          row = find(p)
-          if row:
-              d = json.load(open("numbers.json"))
-              d["overview"] = row
-              json.dump(d, open("numbers.json", "w"), ensure_ascii=False)
-              print("overview updated:", row)
-          else:
-              print("NO ROW FOUND in payload:", str(p)[:300])
+          row = p.get("d") or p
+
+          def g(*keys):
+              for k in keys:
+                  v = row.get(k)
+                  if v is not None:
+                      return v
+              return 0
+
+          blocks = {
+              "structural":    ("str_a",  "str_r"),
+              "architectural": ("arch_a", "arch_r"),
+              "mechanical":    ("mech_a", "mech_r"),
+              "electrical":    ("elec_a", "elec_r"),
+          }
+
+          d = json.load(open("numbers.json"))
+          total_r = 0
+          for name, (ak, rk) in blocks.items():
+              a, r = g(ak), g(rk)
+              total_r += r
+              d.setdefault(name, {})
+              d[name]["a"] = a
+              d[name]["r"] = r
+              d[name]["t"] = a + r
+
+          d["overview"] = {
+              "r": total_r,
+              "n": g("ns"),
+              "p": g("ot"),
+              "d": g("dd"),
+              "mx": g("mx"),
+              "s": g("sn"),
+              "po": g("po"),
+          }
+          json.dump(d, open("numbers.json", "w"), ensure_ascii=False)
+          print(json.dumps(d["overview"], ensure_ascii=False))
+          print({k: (v["a"], v["r"]) for k, v in d.items() if k in blocks})
           PY
 
       - name: Generate audio
@@ -67,6 +85,6 @@ jobs:
         run: |
           git config user.name "audio-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add docs
+          git add docs numbers.json
           git commit -m "audio update" || echo "nothing to commit"
           git push
