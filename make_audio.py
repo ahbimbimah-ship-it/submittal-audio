@@ -109,6 +109,34 @@ def months_block(raw, wanted=None):
     return rows
 
 
+def months_sentence_mm(raw):
+    """Parse the flow's "MM=value|MM=value" month string into a sentence."""
+    if not isinstance(raw, str) or "=" not in raw:
+        return ""
+    agg = {}
+    for chunk in raw.split("|"):
+        if "=" not in chunk:
+            continue
+        mk, mv = chunk.split("=", 1)
+        mk = str(mk).strip()
+        mv = str(mv).strip()
+        if not mk or not mv:
+            continue
+        try:
+            mi = int(mk[:2])
+            dv = float(mv)
+        except (TypeError, ValueError):
+            continue
+        if dv <= 0 or mi not in MONTHS_AR_FULL:
+            continue
+        agg[mi] = agg.get(mi, 0.0) + dv
+    if not agg:
+        return ""
+    items = sorted(agg.items())
+    listing = "، و".join(f"{MONTHS_AR_FULL[mi]} {num(dv)}" for mi, dv in items)
+    return f"والـ Delay موزّع على الشهور كده: {listing}."
+
+
 def months_sentence(raw, wanted=None):
     rows = months_block(raw, wanted)
     if not rows:
@@ -213,6 +241,51 @@ def overview_text(v, data, prev):
             except (TypeError, ValueError):
                 line += "."
         p.append(line)
+    worst = []
+    for key, name in order:
+        vv = data.get(key) or {}
+        t, r, dl = vv.get("t"), vv.get("r"), vv.get("dl")
+        try:
+            tf = float(t)
+        except (TypeError, ValueError):
+            continue
+        if tf <= 0:
+            continue
+        pr = None if r is None else float(r) / tf * 100
+        pd = None if dl is None else float(dl) / tf * 100
+        worst.append((name, pr, pd, dl))
+    ds = [w for w in worst if w[2] is not None]
+    if ds:
+        wk = max(ds, key=lambda x: x[2])
+        w = wk
+        p.append(f"وأكتر قسم فيه مشكلة هو {w[0]}، لأن نسبة الـ Delay فيه أعلى واحدة: "
+                 f"{num(w[3])} بند، يعني {round(w[2], 2)} في المية من التوتال.")
+        mkey = {"Structural": "structural", "Architectural": "architectural",
+                "Mechanical": "mechanical", "Electrical": "electrical"}.get(w[0])
+        mraw = (data.get(mkey) or {}).get("mm") if mkey else None
+        month_delay = []
+        if isinstance(mraw, str) and mraw.strip():
+            for chunk in mraw.split("|"):
+                if "=" not in chunk:
+                    continue
+                mk, mv = chunk.split("=", 1)
+                try:
+                    mi = int(str(mk).strip()[:2])
+                    dv = float(mv)
+                except (TypeError, ValueError):
+                    continue
+                if dv > 0 and mi in MONTHS_AR_FULL:
+                    month_delay.append((mi, MONTHS_AR_FULL[mi], dv))
+        if month_delay:
+            month_delay.sort()
+            listing = "، و".join(f"{nm} {num(dv)}" for mi, nm, dv in month_delay)
+            p.append(f"والـ Delay فى {w[0]} موزّع على الشهور كده: {listing}.")
+            mi, nm, dv = max(month_delay, key=lambda x: x[2])
+            nxt = MONTHS_AR_FULL.get(mi % 12 + 1, "")
+            p.append(f"وأكتر شهر فيه Delay هو {nm} بـ {num(dv)} بند، ولازم يتقفل قبل ما "
+                     f"Lookahead شهر {nxt} يبدأ. لأننا لو دخلنا الشهر الجديد وفيه بنود من {nm} "
+                     "لسه مفتوحة، ده هيكون مشكلة كبيرة، ومحتاج Maneuvering Resources "
+                     "وإعادة توزيع للموارد، عشان نغطّى الـ Lag ده.")
     p.append("وكل الأرقام دي من صفحة الـ Overview نفسها.")
     return " ".join(p)
 
@@ -240,7 +313,7 @@ def section_text(key, v, prev):
         p.append(f"نسبة الالتزام {num(v['p'])} في المية.")
     if v.get("s"):
         p.append(f"والإجراء المطلوب {v['s']} جلسات.")
-    ms = months_sentence(v.get("m", ""), wanted=BLOCK.get(key))
+    ms = months_sentence_mm(v.get("mm", ""))
     if ms:
         p.append(ms)
     ch = change_sentence(key, v, prev)
