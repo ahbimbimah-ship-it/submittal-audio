@@ -73,19 +73,20 @@ jobs:
           # The flow sends Total (_t) and Actual (_a) only.
           # Remaining = Total - Actual, so it is computed here.
           blocks = [
-              ("structural",    "str_a",  "str_t",  "str_dl"),
-              ("architectural", "arch_a", "arch_t", "arch_dl"),
-              ("mechanical",    "mech_a", "mech_t", "mech_dl"),
-              ("electrical",    "elec_a", "elec_t", "elec_dl"),
+              ("structural",    "str_a",  "str_t",  "str_dl",  "str_m"),
+              ("architectural", "arch_a", "arch_t", "arch_dl", "arch_m"),
+              ("mechanical",    "mech_a", "mech_t", "mech_dl", "mech_m"),
+              ("electrical",    "elec_a", "elec_t", "elec_dl", "elec_m"),
           ]
 
           d = json.load(open("numbers.json", encoding="utf-8"))
           total_r = 0
           total_t = 0
-          for name, ak, tk, dk in blocks:
+          for name, ak, tk, dk, mk in blocks:
               a = g(ak)
               t = g(tk)
               dl = g(dk)
+              mm = g(mk)
               r = t - a
               total_r += r
               total_t += t
@@ -94,7 +95,8 @@ jobs:
               d[name]["r"] = r
               d[name]["t"] = t
               d[name]["dl"] = dl
-              say("BLOCK %s: a=%s t=%s r=%s dl=%s" % (name, a, t, r, dl))
+              d[name]["mm"] = mm
+              say("BLOCK %s: a=%s t=%s r=%s dl=%s mm=%s" % (name, a, t, r, dl, str(mm)[:80]))
 
           say("TOTALS: t=%s r=%s" % (total_t, total_r))
           save()
