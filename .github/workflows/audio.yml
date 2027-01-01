@@ -59,6 +59,8 @@ jobs:
               save()
               sys.exit(1)
 
+          # Power Automate sends the column names wrapped in square brackets, e.g. "[str_t]".
+          row = {str(k).strip().strip("[]"): v for k, v in row.items()}
           say("ROW KEYS: " + str(sorted(row.keys())))
 
           def g(*keys):
