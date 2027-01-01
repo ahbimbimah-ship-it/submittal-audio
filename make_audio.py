@@ -146,8 +146,34 @@ def change_sentence(key, v, prev):
     return "ومقارنة بآخر تحديث: " + "، و".join(bits) + "."
 
 
+MONTHS_AR_FULL = {1: "يناير", 2: "فبراير", 3: "مارس", 4: "أبريل", 5: "مايو", 6: "يونيو",
+                  7: "يوليو", 8: "أغسطس", 9: "سبتمبر", 10: "أكتوبر", 11: "نوفمبر", 12: "ديسمبر"}
+
+
+def ar_date(raw):
+    """Turn 2026-12-31T00:00:00 / 2026-12-31 / 31/12/2026 into "31 ديسمبر 2026"."""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        return f"{d} {MONTHS_AR_FULL.get(mo, mo)} {y}"
+    m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})", s)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        return f"{d} {MONTHS_AR_FULL.get(mo, mo)} {y}"
+    return s
+
+
 def overview_text(v, data, prev):
-    p = ["هاي، أنا ليزا. هتكلم معاك عن Progress Engineering، ACC Project Performance Insights Dashboard. Overview report، والأرقام دي آخر تحديث من الداشبورد.",
+    head = ("هاي، أنا ليزا. هتكلم معاك عن Progress Engineering، ACC Project Performance Insights Dashboard.")
+    when = ar_date(v.get("lu"))
+    if when:
+        head += f" والأرقام دي محدّثة بتاريخ {when}."
+    else:
+        head += " والأرقام دي آخر تحديث من الداشبورد."
+    p = [head,
          "الصفحة فيها أربع KPI blocks، واحد لكل discipline: Structural وArchitectural وMechanical وElectrical.",
          "وكل block فيه تلات visualizations: Bar Chart، وDonut، وLookahead Month panel.",
          "الـ Bar Chart بيقارن الـ Total بالـ Actual شهر بشهر، الأزرق Total والأخضر Actual، "
