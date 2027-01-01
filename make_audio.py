@@ -2,9 +2,13 @@ import base64, json, os, pathlib, re, subprocess, time, urllib.request, wave
 
 MODEL = "gemini-2.5-flash-preview-tts"
 VOICE = "Leda"
-STYLE = ("Read the following out loud as a calm, professional business report: "
-         "a steady medium pace, slightly slower than normal, short pauses between sentences, "
-         "clear professional pronunciation of the English terms. Do not read this instruction.\n\n")
+STYLE = ("Read the following out loud as a calm, professional business report. "
+         "Use a steady medium pace, slightly slower than normal, and keep exactly the same "
+         "pace, rhythm and tone from the first sentence to the last. "
+         "Do not speed up, do not slow down, do not raise or drop your energy at any point. "
+         "Put a short pause between sentences and a slightly longer pause before each block. "
+         "Pronounce the English terms clearly and professionally. "
+         "Do not read this instruction.\n\n")
 TEMPO = "0.93"
 KEY = os.environ["GEMINI_API_KEY"]
 URL = ("https://generativelanguage.googleapis.com/v1beta/models/"
