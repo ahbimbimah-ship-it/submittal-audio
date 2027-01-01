@@ -2,21 +2,25 @@ RAW: {
   "d": {
     "[arch_a]": 76,
     "[arch_dl]": 17,
+    "[arch_m]": "01=|02=|03=|04=|05=|06=|07=|08=|09=|10=1|11=|12=15",
     "[arch_t]": 94,
     "[elec_a]": 121,
     "[elec_dl]": 8,
+    "[elec_m]": "01=|02=|03=|04=|05=|06=|07=|08=|09=|10=|11=1|12=7",
     "[elec_t]": 146,
     "[last_upload]": "2026-12-31T00:00:00",
     "[mech_a]": 95,
     "[mech_dl]": 2,
+    "[mech_m]": "01=|02=|03=|04=|05=|06=|07=|08=|09=|10=|11=|12=2",
     "[mech_t]": 98,
     "[str_a]": 229,
     "[str_dl]": 7,
+    "[str_m]": "01=|02=|03=|04=|05=|06=4|07=|08=|09=|10=|11=|12=3",
     "[str_t]": 238
   }
 }
 
-ROW KEYS: ['arch_a', 'arch_dl', 'arch_t', 'elec_a', 'elec_dl', 'elec_t', 'last_upload', 'mech_a', 'mech_dl', 'mech_t', 'str_a', 'str_dl', 'str_t']
+ROW KEYS: ['arch_a', 'arch_dl', 'arch_m', 'arch_t', 'elec_a', 'elec_dl', 'elec_m', 'elec_t', 'last_upload', 'mech_a', 'mech_dl', 'mech_m', 'mech_t', 'str_a', 'str_dl', 'str_m', 'str_t']
 BLOCK structural: a=229 t=238 r=9 dl=7
 BLOCK architectural: a=76 t=94 r=18 dl=17
 BLOCK mechanical: a=95 t=98 r=3 dl=2
