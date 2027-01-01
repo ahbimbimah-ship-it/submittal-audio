@@ -11,10 +11,9 @@ RAW: {
   }
 }
 
-ROW KEYS: ['[arch_a]', '[arch_t]', '[elec_a]', '[elec_t]', '[mech_a]', '[mech_t]', '[str_a]', '[str_t]']
-BLOCK structural: a=0 t=0 r=0
-BLOCK architectural: a=0 t=0 r=0
-BLOCK mechanical: a=0 t=0 r=0
-BLOCK electrical: a=0 t=0 r=0
-TOTALS: t=0 r=0
-NO NUMBERS RECEIVED - every Total came back 0.
+ROW KEYS: ['arch_a', 'arch_t', 'elec_a', 'elec_t', 'mech_a', 'mech_t', 'str_a', 'str_t']
+BLOCK structural: a=229 t=238 r=9
+BLOCK architectural: a=76 t=94 r=18
+BLOCK mechanical: a=95 t=98 r=3
+BLOCK electrical: a=121 t=146 r=25
+TOTALS: t=576 r=55
