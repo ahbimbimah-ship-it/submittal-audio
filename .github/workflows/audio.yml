@@ -35,6 +35,15 @@ jobs:
           import json, sys
 
           raw = open("/tmp/row.json", encoding="utf-8").read()
+          dbg = ["RAW: " + raw]
+
+          def save():
+              open("debug.txt", "w", encoding="utf-8").write("\n".join(dbg) + "\n")
+
+          def say(line):
+              dbg.append(line)
+              print(line)
+
           print("RAW PAYLOAD >>>", raw[:2000], "<<<")
 
           p = json.loads(raw)
@@ -46,9 +55,11 @@ jobs:
                   p = json.loads(p)
           row = (p.get("d") if isinstance(p, dict) else None) or p
           if not isinstance(row, dict):
-              print("PAYLOAD IS NOT AN OBJECT:", type(row))
+              say("PAYLOAD IS NOT AN OBJECT: " + str(type(row)))
+              save()
               sys.exit(1)
-          print("ROW KEYS:", sorted(row.keys()))
+
+          say("ROW KEYS: " + str(sorted(row.keys())))
 
           def g(*keys):
               for k in keys:
@@ -59,18 +70,19 @@ jobs:
 
           # The flow sends Total (_t) and Actual (_a) only.
           # Remaining = Total - Actual, so it is computed here.
-          blocks = {
-              "structural":    ("str_a",  "str_t"),
-              "architectural": ("arch_a", "arch_t"),
-              "mechanical":    ("mech_a", "mech_t"),
-              "electrical":    ("elec_a", "elec_t"),
-          }
+          blocks = [
+              ("structural",    "str_a",  "str_t"),
+              ("architectural", "arch_a", "arch_t"),
+              ("mechanical",    "mech_a", "mech_t"),
+              ("electrical",    "elec_a", "elec_t"),
+          ]
 
           d = json.load(open("numbers.json", encoding="utf-8"))
           total_r = 0
           total_t = 0
-          for name, (ak, tk) in blocks.items():
-              a, t = g(ak), g(tk)
+          for name, ak, tk in blocks:
+              a = g(ak)
+              t = g(tk)
               r = t - a
               total_r += r
               total_t += t
@@ -78,9 +90,14 @@ jobs:
               d[name]["a"] = a
               d[name]["r"] = r
               d[name]["t"] = t
+              say("BLOCK %s: a=%s t=%s r=%s" % (name, a, t, r))
+
+          say("TOTALS: t=%s r=%s" % (total_t, total_r))
+          save()
 
           if total_t == 0:
-              print("NO NUMBERS RECEIVED - every Total came back 0. Payload was empty or the keys did not match.")
+              say("NO NUMBERS RECEIVED - every Total came back 0.")
+              save()
               sys.exit(1)
 
           d["overview"] = {
@@ -109,3 +126,12 @@ jobs:
           git add docs numbers.json
           git commit -m "audio update" || echo "nothing to commit"
           git push
+
+      - name: Save debug
+        if: always()
+        run: |
+          git config user.name "audio-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "debug payload" || echo "nothing to commit"
+          git push || echo "push failed"
