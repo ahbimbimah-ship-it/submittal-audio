@@ -32,10 +32,23 @@ jobs:
         run: |
           echo '${{ toJson(github.event.client_payload) }}' > /tmp/row.json
           python - <<'PY'
-          import json
+          import json, sys
 
-          p = json.load(open("/tmp/row.json"))
-          row = p.get("d") or p
+          raw = open("/tmp/row.json", encoding="utf-8").read()
+          print("RAW PAYLOAD >>>", raw[:2000], "<<<")
+
+          p = json.loads(raw)
+          if isinstance(p, str):
+              p = json.loads(p)
+          if isinstance(p, dict) and "client_payload" in p:
+              p = p["client_payload"]
+              if isinstance(p, str):
+                  p = json.loads(p)
+          row = (p.get("d") if isinstance(p, dict) else None) or p
+          if not isinstance(row, dict):
+              print("PAYLOAD IS NOT AN OBJECT:", type(row))
+              sys.exit(1)
+          print("ROW KEYS:", sorted(row.keys()))
 
           def g(*keys):
               for k in keys:
@@ -53,16 +66,22 @@ jobs:
               "electrical":    ("elec_a", "elec_t"),
           }
 
-          d = json.load(open("numbers.json"))
+          d = json.load(open("numbers.json", encoding="utf-8"))
           total_r = 0
+          total_t = 0
           for name, (ak, tk) in blocks.items():
               a, t = g(ak), g(tk)
               r = t - a
               total_r += r
+              total_t += t
               d.setdefault(name, {})
               d[name]["a"] = a
               d[name]["r"] = r
               d[name]["t"] = t
+
+          if total_t == 0:
+              print("NO NUMBERS RECEIVED - every Total came back 0. Payload was empty or the keys did not match.")
+              sys.exit(1)
 
           d["overview"] = {
               "r": total_r,
@@ -73,9 +92,8 @@ jobs:
               "s": g("sn"),
               "po": g("po"),
           }
-          json.dump(d, open("numbers.json", "w"), ensure_ascii=False)
-          print(json.dumps(d["overview"], ensure_ascii=False))
-          print({k: (v["a"], v["r"]) for k, v in d.items() if k in blocks})
+          json.dump(d, open("numbers.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print("OK ->", {k: (v["t"], v["a"], v["r"]) for k, v in d.items() if k in blocks})
           PY
 
       - name: Generate audio
