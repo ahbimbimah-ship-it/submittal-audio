@@ -1,7 +1,1 @@
-{
-  "overview":      { "r": 28, "n": 41, "p": 5,  "d": 18, "s": 8, "po": 92 },
-  "structural":    { "r": 9,  "n": 0,  "p": 0,  "d": 0,  "s": 0, "po": 0 },
-  "architectural": { "r": 15, "n": 0,  "p": 0,  "d": 0,  "s": 0, "po": 0 },
-  "mechanical":    { "r": 3,  "n": 0,  "p": 0,  "d": 0,  "s": 0, "po": 0 },
-  "electrical":    { "r": 1,  "n": 0,  "p": 0,  "d": 0,  "s": 0, "po": 0 }
-}
+{"overview": {"r": 0, "n": 0, "p": 0, "d": 0, "mx": 0, "s": 0, "po": 0}, "structural": {"r": 0, "n": 0, "p": 0, "d": 0, "s": 0, "po": 0, "a": 0, "t": 0}, "architectural": {"r": 0, "n": 0, "p": 0, "d": 0, "s": 0, "po": 0, "a": 0, "t": 0}, "mechanical": {"r": 0, "n": 0, "p": 0, "d": 0, "s": 0, "po": 0, "a": 0, "t": 0}, "electrical": {"r": 0, "n": 0, "p": 0, "d": 0, "s": 0, "po": 0, "a": 0, "t": 0}}
