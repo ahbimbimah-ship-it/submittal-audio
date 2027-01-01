@@ -44,22 +44,25 @@ jobs:
                       return v
               return 0
 
+          # The flow sends Total (_t) and Actual (_a) only.
+          # Remaining = Total - Actual, so it is computed here.
           blocks = {
-              "structural":    ("str_a",  "str_r"),
-              "architectural": ("arch_a", "arch_r"),
-              "mechanical":    ("mech_a", "mech_r"),
-              "electrical":    ("elec_a", "elec_r"),
+              "structural":    ("str_a",  "str_t"),
+              "architectural": ("arch_a", "arch_t"),
+              "mechanical":    ("mech_a", "mech_t"),
+              "electrical":    ("elec_a", "elec_t"),
           }
 
           d = json.load(open("numbers.json"))
           total_r = 0
-          for name, (ak, rk) in blocks.items():
-              a, r = g(ak), g(rk)
+          for name, (ak, tk) in blocks.items():
+              a, t = g(ak), g(tk)
+              r = t - a
               total_r += r
               d.setdefault(name, {})
               d[name]["a"] = a
               d[name]["r"] = r
-              d[name]["t"] = a + r
+              d[name]["t"] = t
 
           d["overview"] = {
               "r": total_r,
