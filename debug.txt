@@ -21,8 +21,8 @@ RAW: {
 }
 
 ROW KEYS: ['arch_a', 'arch_dl', 'arch_m', 'arch_t', 'elec_a', 'elec_dl', 'elec_m', 'elec_t', 'last_upload', 'mech_a', 'mech_dl', 'mech_m', 'mech_t', 'str_a', 'str_dl', 'str_m', 'str_t']
-BLOCK structural: a=229 t=238 r=9 dl=7
-BLOCK architectural: a=76 t=94 r=18 dl=17
-BLOCK mechanical: a=95 t=98 r=3 dl=2
-BLOCK electrical: a=121 t=146 r=25 dl=8
+BLOCK structural: a=229 t=238 r=9 dl=7 mm=01=|02=|03=|04=|05=|06=4|07=|08=|09=|10=|11=|12=3
+BLOCK architectural: a=76 t=94 r=18 dl=17 mm=01=|02=|03=|04=|05=|06=|07=|08=|09=|10=1|11=|12=15
+BLOCK mechanical: a=95 t=98 r=3 dl=2 mm=01=|02=|03=|04=|05=|06=|07=|08=|09=|10=|11=|12=2
+BLOCK electrical: a=121 t=146 r=25 dl=8 mm=01=|02=|03=|04=|05=|06=|07=|08=|09=|10=|11=1|12=7
 TOTALS: t=576 r=55
