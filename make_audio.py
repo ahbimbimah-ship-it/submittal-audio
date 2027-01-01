@@ -2,6 +2,10 @@ import base64, json, os, pathlib, re, subprocess, time, urllib.request, wave
 
 MODEL = "gemini-2.5-flash-preview-tts"
 VOICE = "Leda"
+STYLE = ("Read the following out loud as a calm, professional business report: "
+         "a steady medium pace, slightly slower than normal, short pauses between sentences, "
+         "clear professional pronunciation of the English terms. Do not read this instruction.\n\n")
+TEMPO = "0.93"
 KEY = os.environ["GEMINI_API_KEY"]
 URL = ("https://generativelanguage.googleapis.com/v1beta/models/"
        f"{MODEL}:generateContent?key={KEY}")
@@ -11,6 +15,20 @@ ONLY = {k.strip() for k in os.environ.get("ONLY", "").split(",") if k.strip()}
 NAMES = {"overview": "الملخص العام", "structural": "الستركشرال",
          "architectural": "الأركيتكتشرال", "mechanical": "الميكانيكال",
          "electrical": "الإلكتريكال"}
+ORDER = ["overview", "structural", "architectural", "mechanical", "electrical"]
+BLOCK = {"structural": "ستركشرال", "architectural": "أركيتكتشرال",
+         "mechanical": "ميكانيكال", "electrical": "إلكتريكال"}
+
+MONTHS_AR = {"january": "يناير", "february": "فبراير", "march": "مارس",
+             "april": "أبريل", "may": "مايو", "june": "يونيو", "july": "يوليو",
+             "august": "أغسطس", "september": "سبتمبر", "october": "أكتوبر",
+             "november": "نوفمبر", "december": "ديسمبر", "(blank)": "من غير شهر",
+             "jan": "يناير", "feb": "فبراير", "mar": "مارس", "apr": "أبريل",
+             "jun": "يونيو", "jul": "يوليو", "aug": "أغسطس", "sep": "سبتمبر",
+             "oct": "أكتوبر", "nov": "نوفمبر", "dec": "ديسمبر"}
+MONTH_ORDER = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو",
+               "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر", "من غير شهر"]
+
 
 def num(x):
     try:
@@ -22,16 +40,8 @@ def num(x):
     return f"{int(f)} ونص"
 
 
-MONTHS_AR = {"january": "يناير", "february": "فبراير", "march": "مارس",
-             "april": "أبريل", "may": "مايو", "june": "يونيو", "july": "يوليو",
-             "august": "أغسطس", "september": "سبتمبر", "october": "أكتوبر",
-             "november": "نوفمبر", "december": "ديسمبر", "(blank)": "من غير شهر",
-             "jan": "يناير", "feb": "فبراير", "mar": "مارس", "apr": "أبريل",
-             "jun": "يونيو", "jul": "يوليو", "aug": "أغسطس", "sep": "سبتمبر",
-             "oct": "أكتوبر", "nov": "نوفمبر", "dec": "ديسمبر"}
-MONTH_ORDER = list(MONTHS_AR.values())
 def block_of(spec):
-    t = spec.strip().lower()
+    t = str(spec).strip().lower()
     if t.startswith("str") or t.startswith("concrete"):
         return "ستركشرال"
     if t.startswith("arch") or t.startswith("finish") or t.startswith("masonry"):
@@ -40,18 +50,16 @@ def block_of(spec):
         return "ميكانيكال"
     if t.startswith("elec"):
         return "إلكتريكال"
-    return t
+    return str(spec).strip()
 
 
 def month_label(raw):
     t = str(raw).strip()
     low = t.lower()
-    if not low or low in ("(blank)", "blank", "null"):
+    if not low or low in ("(blank)", "blank", "null", "none"):
         return "من غير شهر"
     if low in MONTHS_AR:
         return MONTHS_AR[low]
-    for name in MONTH_ORDER:
-        pass
     for key, ar in MONTHS_AR.items():
         if len(key) > 3 and key in low:
             return ar
@@ -59,7 +67,7 @@ def month_label(raw):
                 "jul", "aug", "sep", "oct", "nov", "dec"):
         if re.search(r"\b" + key, low):
             return MONTHS_AR[key]
-    m = re.search(r"(20\d\d)[-/](\d{1,2})", t)
+    m = re.search(r"(20\d\d)[-/?](\d{1,2})", t)
     if m:
         n = int(m.group(2))
         if 1 <= n <= 12:
@@ -72,7 +80,7 @@ def month_label(raw):
     return t
 
 
-def months_sentence(raw):
+def months_block(raw, wanted=None):
     agg = {}
     for chunk in str(raw).split("|"):
         bits = chunk.split("~")
@@ -80,23 +88,25 @@ def months_sentence(raw):
             continue
         spec, month, rem, dl = [b.strip() for b in bits]
         block = block_of(spec)
-        if not block:
+        if wanted and block != wanted:
             continue
         try:
             rem_v, dl_v = float(rem), float(dl)
         except ValueError:
             continue
-        label = month_label(month)
-        key = (block, label)
+        key = (block, month_label(month))
         prev = agg.get(key, (0.0, 0.0))
         agg[key] = (prev[0] + rem_v, prev[1] + dl_v)
-    if not agg:
-        return ""
     rows = {}
     for (block, label), (rem_v, dl_v) in agg.items():
         if rem_v <= 0 and dl_v <= 0:
             continue
         rows.setdefault(block, []).append((label, rem_v, dl_v))
+    return rows
+
+
+def months_sentence(raw, wanted=None):
+    rows = months_block(raw, wanted)
     if not rows:
         return ""
     out = []
@@ -114,48 +124,82 @@ def months_sentence(raw):
     return "والتوزيع على الشهور — " + "؛ و".join(out) + "."
 
 
-def overview_text(v, data):
-    p = ["تقرير حالة الـ Submittals، والأرقام دي محدّثة من الداشبورد.",
-         "الصفحة فيها أربع بلوكات، واحد لكل قسم: ستركشرال وأركيتكتشرال وميكانيكال وإلكتريكال. وكل بلوك فيه تلاتة: بار شهري بيقارن الإجمالي بالمتسلّم، ودونات بنسبة الإنجاز، ولوحة Lookahead Month بتقارن الفاضل بالمتأخر. هبدأ بالأرقام، وبعدها أشرح كل واحد معناه إيه."]
-    if v.get("r"):
-        p.append(f"فاضل {v['r']} بند لسه مفتوح ومستني يتقفل.")
-    if v.get("n"):
-        p.append(f"وفي {v['n']} بند كمان من غير Log Status، ودي أخطر خانة في التقرير، "
-                 "لأن البند اللي من غير حالة مفيش طريقة نحسب بيها تأخيره، ولا نعرف هو واقف عند مين.")
-    if v.get("po"):
-        p.append(f"وفي {v['po']} بند مؤجل، يعني مستني قرار أو رد من حد تاني، "
-                 "وده اللي بيخلّي الأرقام تفضل مكانها.")
-    if v.get("d"):
-        p.append(f"متوسط التأخير {num(v['d'])} يوم، يعني فيه بنود قاعدة فترة طويلة من غير ما تتحرك خطوة.")
-    if v.get("mx"):
-        p.append(f"وأطول تأخير وصل {num(v['mx'])} يوم.")
-    if v.get("p"):
-        p.append(f"نسبة الالتزام {num(v['p'])} في المية بس، ومعناها إن اللي بيتسلّم في ميعاده نسبة صغيرة، "
-                 "والباقي كلّه بيعدّي وقته، وده رقم محتاج وقفة.")
-    if v.get("s"):
-        p.append(f"وعشان نقفل الفجوة دي، الإجراء المطلوب {v['s']} جلسات متابعة.")
-    parts = [f"{NAMES[k]} {vv['r']} بند" for k, vv in data.items()
-             if k in NAMES and k != "overview" and vv.get("r")]
-    if parts:
-        p.append("ولو بصينا على الأقسام واحدة واحدة، هتلاقي " + "، و".join(parts) + ".")
-    ms = months_sentence(v.get("m", ""))
-    if ms:
-        p.append(ms)
-    p.append("والقاعدة اللي ماشيين عليها: البند المتأخر مع 3 بنود أو أكتر لنفس المسؤول، "
-             "جلسة واحدة. والمتأخر بند أو اتنين، تصعيد فردي. "
-             "والبند اللي من غير حالة، نثبت حالته الأول قبل أي حساب.")
+def change_sentence(key, v, prev):
+    old = prev.get(key) or {}
+    bits = []
+    for field, label in (("r", "الفاضل"), ("d", "متوسط التأخير"), ("p", "نسبة الالتزام")):
+        a, b = v.get(field), old.get(field)
+        if a is None or b is None:
+            continue
+        try:
+            a_f, b_f = float(a), float(b)
+        except (TypeError, ValueError):
+            continue
+        if a_f == b_f:
+            bits.append(f"{label} زي آخر مرة")
+        elif a_f > b_f:
+            bits.append(f"{label} زاد من {num(b_f)} لـ {num(a_f)}")
+        else:
+            bits.append(f"{label} نزل من {num(b_f)} لـ {num(a_f)}")
+    if not bits:
+        return ""
+    return "ومقارنة بآخر تحديث: " + "، و".join(bits) + "."
+
+
+def overview_text(v, data, prev):
+    p = ["هاي، أنا ليزا. هتكلم معاك عن Progress Engineering، ACC Project Performance Insights Dashboard. Overview report، والأرقام دي آخر تحديث من الداشبورد.",
+         "الصفحة فيها أربع KPI blocks، واحد لكل discipline: Structural وArchitectural وMechanical وElectrical.",
+         "وكل block فيه تلات visualizations: Bar Chart، وDonut، وLookahead Month panel.",
+         "الـ Bar Chart بيقارن الـ Total بالـ Actual شهر بشهر، الأزرق Total والأخضر Actual، "
+         "والفرق بينهم هو الـ Remaining اللي بيتجمّع مع كل شهر.",
+         "الـ Donut بيعرض الـ Total والـ Actual والـ Remaining، والنسبة اللي في النص هي الـ Actual من الـ Total.",
+         "والـ Lookahead Month بيقارن الـ Remaining بالـ Delay شهر بشهر، الرمادي Remaining والأحمر Delay.",
+         "دلوقتي أرقام كل block."]
+    order = [("structural", "Structural"), ("architectural", "Architectural"),
+             ("mechanical", "Mechanical"), ("electrical", "Electrical")]
+    for key, name in order:
+        vv = data.get(key) or {}
+        t, a, r = vv.get("t"), vv.get("a"), vv.get("r")
+        dl = vv.get("dl")
+        if t is None or a is None:
+            continue
+        if r is None:
+            r = t - a
+        line = f"{name}: Total {num(t)}، وActual {num(a)}، وRemaining {num(r)}."
+        try:
+            tf, af, rf = float(t), float(a), float(r)
+            if tf > 0:
+                line += f" يعني Actual {round(af / tf * 100, 2)} وRemaining {round(rf / tf * 100, 2)} في المية."
+        except (TypeError, ValueError):
+            pass
+        if dl is not None:
+            line += f" والـ Delay {num(dl)}"
+            try:
+                tf2, df = float(t), float(dl)
+                if tf2 > 0:
+                    line += f"، يعني {round(df / tf2 * 100, 2)} في المية من الـ Total."
+                else:
+                    line += "."
+            except (TypeError, ValueError):
+                line += "."
+        p.append(line)
+    p.append("وكل الأرقام دي من صفحة الـ Overview نفسها.")
     return " ".join(p)
 
-
-def section_text(key, v):
-    p = [f"قسم {NAMES.get(key, key)}."]
+def section_text(key, v, prev):
+    name = NAMES.get(key, key)
+    p = [f"هاي، أنا ليزا. بتكلمك عن صفحة {name} في Progress Engineering، ACC Project Performance Insights Dashboard.",
+         "فيها نفس ترتيب الأوفر فيو: بار شهري بيقارن الإجمالي بالمتسلّم، "
+         "ودونات بنسبة الإنجاز، ولوحة Lookahead بتقارن الفاضل بالمتأخر شهر بشهر."]
     if v.get("t") and v.get("a"):
-        p.append(f"إجمالي البنود {v['t']}، اتسلّم منها {v['a']}، وفاضل {v['t'] - v['a']} بند.")
-    elif v.get("r"):
-        p.append(f"فاضل فيه {v['r']} بند لسه مفتوح.")
+        _r = v.get("r")
+        if _r is None:
+            _r = v["t"] - v["a"]
+        p.append(f"إجمالي البنود {v['t']}، اتسلّم منها {v['a']}، وفاضل {num(_r)}.")
+    elif v.get("r") is not None:
+        p.append(f"فاضل في القسم ده {v['r']} بند.")
     if v.get("n"):
-        p.append(f"وفي {v['n']} بند كمان من غير Log Status، ودول لازم حالتهم تتثبت الأول، "
-                 "لأن من غير الحالة مفيش تأخير يتحسب.")
+        p.append(f"ومنهم {v['n']} بند من غير Log Status، ودول لازم حالتهم تتثبت الأول.")
     if v.get("po"):
         p.append(f"وفي {v['po']} بند مؤجل مستني قرار.")
     if v.get("d"):
@@ -166,13 +210,18 @@ def section_text(key, v):
         p.append(f"نسبة الالتزام {num(v['p'])} في المية.")
     if v.get("s"):
         p.append(f"والإجراء المطلوب {v['s']} جلسات.")
-    if len(p) == 1:
-        p.append("مفيش أرقام جديدة في القسم ده.")
+    ms = months_sentence(v.get("m", ""), wanted=BLOCK.get(key))
+    if ms:
+        p.append(ms)
+    ch = change_sentence(key, v, prev)
+    if ch:
+        p.append(ch)
     return " ".join(p)
+
 
 def tts(text, out_mp3, tries=3):
     body = {
-        "contents": [{"parts": [{"text": text}]}],
+        "contents": [{"parts": [{"text": STYLE + text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}},
@@ -197,6 +246,7 @@ def tts(text, out_mp3, tries=3):
                 w.setframerate(24000)
                 w.writeframes(pcm)
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav),
+                            "-filter:a", f"atempo={TEMPO}",
                             "-b:a", "64k", str(out_mp3)], check=True)
             wav.unlink()
             return True
@@ -205,18 +255,27 @@ def tts(text, out_mp3, tries=3):
             time.sleep(10)
     return False
 
+
 def main():
     OUT.mkdir(exist_ok=True)
     data = json.loads(pathlib.Path("numbers.json").read_text(encoding="utf-8"))
+    prev_path = pathlib.Path("prev.json")
+    prev = json.loads(prev_path.read_text(encoding="utf-8")) if prev_path.exists() else {}
     failed = []
     first = True
-    for key, vals in data.items():
+    for key in ORDER:
+        if key not in data:
+            continue
         if ONLY and key not in ONLY:
             continue
         if not first:
             time.sleep(25)
         first = False
-        text = overview_text(vals, data) if key == "overview" else section_text(key, vals)
+        vals = data[key]
+        if key == "overview":
+            text = overview_text(vals, data, prev)
+        else:
+            text = section_text(key, vals, prev)
         print(f"{key}: {len(text)} chars")
         if not tts(text, OUT / f"{key}.mp3"):
             failed.append(key)
